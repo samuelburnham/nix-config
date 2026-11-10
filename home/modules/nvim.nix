@@ -1767,19 +1767,27 @@ in
       name = "render-markdown-nvim";
       src =
         (inputs.mnw.lib.npinsToPluginsAttrs pkgs "${inputs.self}/npins/sources.json").render-markdown-nvim;
+      # nvf's npins pin moves under us. Without fuzz a hunk whose context no
+      # longer matches fails the build instead of landing at the wrong line,
+      # which once appended a loop after `return` and broke every Markdown
+      # buffer with a Lua syntax error.
+      patchFlags = [
+        "-p1"
+        "--fuzz=0"
+      ];
       patches = [
         (pkgs.writeText "render-markdown-table-grid.patch" ''
           --- a/lua/render-markdown/render/markdown/table.lua
           +++ b/lua/render-markdown/render/markdown/table.lua
-          @@ -422,4 +422,9 @@
-               table_border(first.node, true, { border[1], border[2], border[3] })
+          @@ -322,4 +322,9 @@
+               table_border(1, true, { border[1], border[2], border[3] })
                if #rows > 1 then
-          +        for _, row in ipairs(rows) do
-          +            if row ~= last and row.node.type == 'pipe_table_row' then
-          +                table_border(row.node, false, { border[4], border[5], border[6] })
+          +        for index = 1, #rows - 1 do
+          +            if rows[index].node.type == 'pipe_table_row' then
+          +                table_border(index, false, { border[4], border[5], border[6] })
           +            end
           +        end
-                   table_border(last.node, false, { border[7], border[8], border[9] })
+                   table_border(#rows, false, { border[7], border[8], border[9] })
                end
         '')
         (pkgs.writeText "render-markdown-before-ui-flush.patch" ''
