@@ -192,11 +192,11 @@ in
 
     # One completion keymap for insert mode and the command line.
     #   <C-CR>    accept the selected (or first) item; opens the menu when hidden
-    #   <Tab>     next item, else next snippet placeholder, else a real Tab
-    #   <S-Tab>   previous item, else previous snippet placeholder
+    #   <Tab>     next snippet placeholder, else a real Tab; Up/Down move in the menu
+    #   <S-Tab>   previous snippet placeholder
     #   <M-space> open the menu, then toggle documentation
     #   <C-e>     close
-    # Tab never accepts. Enter never accepts, so it only breaks the line or runs
+    # Tab never touches the menu. Enter never accepts, so it only breaks the line or runs
     # the command. Ctrl-Space is the tmux prefix and falls through untouched.
     # nvf's own mapping options are nulled so its generated lists don't merge
     # into these.
@@ -246,13 +246,11 @@ in
           ];
           "<Tab>" = [
             markdownTab
-            "select_next"
             "snippet_forward"
             "fallback"
           ];
           "<S-Tab>" = [
             markdownShiftTab
-            "select_prev"
             "snippet_backward"
             "fallback"
           ];
