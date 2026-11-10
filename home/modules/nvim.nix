@@ -274,6 +274,13 @@ in
           signature.enabled = true;
           cmdline.enabled = true;
           completion.list.selection.auto_insert = false;
+          # Inline preview of the selected item. Markdown buffers already carry
+          # render-markdown and obsidian virtual text, so it stays off there.
+          completion.ghost_text.enabled = lib.generators.mkLuaInline ''
+            function()
+              return vim.bo.filetype ~= "markdown"
+            end
+          '';
           inherit keymap;
 
           cmdline.keymap = keymap;
