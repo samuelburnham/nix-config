@@ -190,57 +190,87 @@ in
       pkgs-unstable.obsidian-headless
     ];
 
-    # TODO: Unify cmdline and file-based keybindings
-    autocomplete.blink-cmp = {
-      enable = true;
-      mappings.confirm = "<C-CR>";
-      setupOpts = {
-        signature.enabled = true;
-        cmdline.enabled = true;
-        completion.list.selection.auto_insert = false;
-
-        # Completion trigger on Alt-Space; Ctrl-Space is reserved for tmux prefix
+    # One completion keymap for insert mode and the command line.
+    #   <C-CR>    accept the selected (or first) item; opens the menu when hidden
+    #   <Tab>     next item, else next snippet placeholder, else open the menu
+    #   <S-Tab>   previous item, else previous snippet placeholder
+    #   <M-space> open the menu, then toggle documentation
+    #   <C-e>     close
+    # Tab never accepts. Enter never accepts, so it only breaks the line or runs
+    # the command. Ctrl-Space is the tmux prefix and falls through untouched.
+    # nvf's own mapping options are nulled so its generated lists don't merge
+    # into these.
+    autocomplete.blink-cmp =
+      let
+        # Markdown tables and lists claim Tab/S-Tab in insert mode.
+        markdownTab = lib.generators.mkLuaInline ''
+          function(cmp)
+            if vim.api.nvim_get_mode().mode == "i"
+              and (vim.bo.filetype == "markdown" or vim.bo.filetype == "rmd")
+            then
+              if require("mkdnflow.tables").MarkdownTable:read().valid then
+                cmp.hide()
+                return vim.keycode("<Cmd>MkdnTableNextCell<CR>")
+              elseif require("mkdnflow.lists").hasListType()
+                and not require("mkdnflow.utils").cursorInCodeBlock(vim.api.nvim_win_get_cursor(0)[1])
+              then
+                cmp.hide()
+                return vim.keycode("<Cmd>MkdnIndentListItem<CR>")
+              end
+            end
+          end
+        '';
+        markdownShiftTab = lib.generators.mkLuaInline ''
+          function(cmp)
+            if vim.api.nvim_get_mode().mode == "i"
+              and (vim.bo.filetype == "markdown" or vim.bo.filetype == "rmd")
+            then
+              if require("mkdnflow.tables").MarkdownTable:read().valid then
+                cmp.hide()
+                return vim.keycode("<Cmd>MkdnTablePrevCell<CR>")
+              elseif require("mkdnflow.lists").hasListType()
+                and not require("mkdnflow.utils").cursorInCodeBlock(vim.api.nvim_win_get_cursor(0)[1])
+              then
+                cmp.hide()
+                return vim.keycode("<Cmd>MkdnDedentListItem<CR>")
+              end
+            end
+          end
+        '';
+        # Tab at the start of a line or after whitespace must keep indenting,
+        # so the menu only opens behind a word. The command line has no
+        # indentation to protect.
+        showBehindWord = lib.generators.mkLuaInline ''
+          function(cmp)
+            if vim.api.nvim_get_mode().mode == "c" then
+              return cmp.show()
+            end
+            local line, col = unpack(vim.api.nvim_win_get_cursor(0))
+            local before = vim.api.nvim_buf_get_lines(0, line - 1, line, true)[1]:sub(col, col)
+            if col ~= 0 and before:match("%s") == nil then
+              return cmp.show()
+            end
+          end
+        '';
         keymap = {
           preset = "default";
-          "<CR>" = [ "fallback" ];
-          # Tables and lists claim Tab; other text keeps completion bindings.
-          "<Tab>" = lib.mkBefore [
-            (lib.generators.mkLuaInline ''
-              function(cmp)
-                if vim.api.nvim_get_mode().mode == "i"
-                  and (vim.bo.filetype == "markdown" or vim.bo.filetype == "rmd")
-                then
-                  if require("mkdnflow.tables").MarkdownTable:read().valid then
-                    cmp.hide()
-                    return vim.keycode("<Cmd>MkdnTableNextCell<CR>")
-                  elseif require("mkdnflow.lists").hasListType()
-                    and not require("mkdnflow.utils").cursorInCodeBlock(vim.api.nvim_win_get_cursor(0)[1])
-                  then
-                    cmp.hide()
-                    return vim.keycode("<Cmd>MkdnIndentListItem<CR>")
-                  end
-                end
-              end
-            '')
+          "<C-CR>" = [
+            "select_and_accept"
+            "show"
+            "fallback"
           ];
-          "<S-Tab>" = lib.mkBefore [
-            (lib.generators.mkLuaInline ''
-              function(cmp)
-                if vim.api.nvim_get_mode().mode == "i"
-                  and (vim.bo.filetype == "markdown" or vim.bo.filetype == "rmd")
-                then
-                  if require("mkdnflow.tables").MarkdownTable:read().valid then
-                    cmp.hide()
-                    return vim.keycode("<Cmd>MkdnTablePrevCell<CR>")
-                  elseif require("mkdnflow.lists").hasListType()
-                    and not require("mkdnflow.utils").cursorInCodeBlock(vim.api.nvim_win_get_cursor(0)[1])
-                  then
-                    cmp.hide()
-                    return vim.keycode("<Cmd>MkdnDedentListItem<CR>")
-                  end
-                end
-              end
-            '')
+          "<Tab>" = [
+            markdownTab
+            "select_next"
+            "snippet_forward"
+            showBehindWord
+            "fallback"
+          ];
+          "<S-Tab>" = [
+            markdownShiftTab
+            "select_prev"
+            "snippet_backward"
+            "fallback"
           ];
           "<C-space>" = [ "fallback" ];
           "<M-space>" = [
@@ -249,32 +279,31 @@ in
             "hide_documentation"
           ];
         };
-
-        # Select and accept with `<M-space>`, close with `<C-e>`
-        cmdline.keymap = {
-          preset = "default";
-          # TODO: Tab select_and_accept doesn't work, not sure why
-          "<Tab>" = [
-            "show"
-            "accept"
-          ];
-          "<M-space>" = [
-            "select_and_accept"
-            "fallback"
-          ];
+      in
+      {
+        enable = true;
+        mappings = {
+          complete = null;
+          confirm = null;
+          next = null;
+          previous = null;
         };
-        cmdline.completion.list.selection.auto_insert = false;
-        cmdline.completion.list.selection.preselect = true;
-        # If `menu.auto_show` is annoying, can set to false and set Tab to show menu and also accept
-        # `"<Tab>" = ["show_and_insert_or_accept_single" "select_and_accept"];`
-        # But have to wait for blink 1.7, above doesn't work atm
-        cmdline.completion.menu.auto_show = lib.generators.mkLuaInline ''
-          function(ctx)
-            return vim.fn.getcmdtype() == ':'
-          end
-        '';
+        setupOpts = {
+          signature.enabled = true;
+          cmdline.enabled = true;
+          completion.list.selection.auto_insert = false;
+          inherit keymap;
+
+          cmdline.keymap = keymap;
+          cmdline.completion.list.selection.auto_insert = false;
+          cmdline.completion.list.selection.preselect = true;
+          cmdline.completion.menu.auto_show = lib.generators.mkLuaInline ''
+            function(ctx)
+              return vim.fn.getcmdtype() == ':'
+            end
+          '';
+        };
       };
-    };
 
     # TODO: Add https://github.com/nvim-telescope/telescope-fzf-native.nvim if better perf needed
     # https://github.com/NotAShelf/nvf/blob/9df9d51fd9fc8f9a8fc377f984ea3b7ae796172d/modules/plugins/utility/telescope/telescope.nix#L232-L243
@@ -1742,10 +1771,6 @@ in
             path = "~/Documents/vault";
           }
         ];
-        completion = {
-          blink = true;
-          nvim_cmp = false;
-        };
         note_id_func = lib.generators.mkLuaInline ''require("obsidian.builtin").title_id'';
         frontmatter.enabled = false;
         sync.enabled = true;
