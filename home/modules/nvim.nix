@@ -192,7 +192,7 @@ in
 
     # One completion keymap for insert mode and the command line.
     #   <C-CR>    accept the selected (or first) item; opens the menu when hidden
-    #   <Tab>     next item, else next snippet placeholder, else open the menu
+    #   <Tab>     next item, else next snippet placeholder, else a real Tab
     #   <S-Tab>   previous item, else previous snippet placeholder
     #   <M-space> open the menu, then toggle documentation
     #   <C-e>     close
@@ -237,21 +237,6 @@ in
             end
           end
         '';
-        # Tab at the start of a line or after whitespace must keep indenting,
-        # so the menu only opens behind a word. The command line has no
-        # indentation to protect.
-        showBehindWord = lib.generators.mkLuaInline ''
-          function(cmp)
-            if vim.api.nvim_get_mode().mode == "c" then
-              return cmp.show()
-            end
-            local line, col = unpack(vim.api.nvim_win_get_cursor(0))
-            local before = vim.api.nvim_buf_get_lines(0, line - 1, line, true)[1]:sub(col, col)
-            if col ~= 0 and before:match("%s") == nil then
-              return cmp.show()
-            end
-          end
-        '';
         keymap = {
           preset = "default";
           "<C-CR>" = [
@@ -263,7 +248,6 @@ in
             markdownTab
             "select_next"
             "snippet_forward"
-            showBehindWord
             "fallback"
           ];
           "<S-Tab>" = [
