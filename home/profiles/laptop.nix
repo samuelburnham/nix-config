@@ -17,6 +17,7 @@
     ../modules/claude.nix
     ../modules/worktrunk.nix
     ../modules/codex.nix
+    ../modules/antigravity.nix
   ];
 
   home.packages = with pkgs; [

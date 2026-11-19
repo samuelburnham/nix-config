@@ -12,6 +12,7 @@
     ../modules/base.nix
     ../modules/claude.nix
     ../modules/codex.nix
+    ../modules/antigravity.nix
     ../modules/worktrunk.nix
   ];
 

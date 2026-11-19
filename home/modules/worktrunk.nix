@@ -18,8 +18,15 @@
 
   config.home.packages = [ pkgs-unstable.worktrunk ];
 
+  # Inside tmux the pre-start hook already moves the client to a session
+  # rooted at the new worktree, so the shell wrapper's `cd` would only drag
+  # the session we just left into the new dir. Outside tmux there's no
+  # session to switch to, so the shell keeps following the switch.
   config.programs.bash.initExtra = ''
     eval "$(${lib.getExe pkgs-unstable.worktrunk} config shell init bash)"
+    if [ -n "$TMUX" ]; then
+      export WORKTRUNK_SWITCH__CD=false
+    fi
   '';
 
   # worktrunk — `wt switch --create <branch>` spins up a new worktree as a
@@ -67,17 +74,9 @@
     # Short aliases. Aliases run as shell commands (not as wt subcommand
     # names), so the `wt` prefix is explicit. `{{ args }}` forwards
     # positional args verbatim with shell-safe escaping.
-    #
-    # `--no-cd` on the two switch variants suppresses worktrunk's shell-cd
-    # directive: the pre-start tmux hook already lands us in a session
-    # whose cwd is the new worktree, so sourcing a `cd` in the *original*
-    # shell would only drag the session we just left into the new dir —
-    # surprising when we swap back to it later. Leaving the flag off the
-    # plain `wt switch` / `wt switch --create` commands means the rare
-    # out-of-tmux invocation still gets shell-follow behavior by default.
     [aliases]
-    s = "wt switch --no-cd {{ args }}"
-    c = "wt switch --create --no-cd {{ args }}"
+    s = "wt switch {{ args }}"
+    c = "wt switch --create {{ args }}"
     m = "wt merge {{ args }}"
     r = "wt remove {{ args }}"
     l = "wt list {{ args }}"

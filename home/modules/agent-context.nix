@@ -75,10 +75,10 @@
   # Nix store safety
 
   Never run `du` — or any recursive file walk (`find`, `ls -R`, `wc` over a
-  tree) — over the Nix store or other multi-hundred-GB trees. On this host
-  the store is a large shared volume, so it means millions of `stat()` calls
-  (sustained CPU + I/O) and can run for hours; one such `du` had to be killed
-  by restarting the microVM. For free space use `df -h <path>`; for a
+  tree) — over the Nix store or other multi-hundred-GB trees. A large store
+  means millions of `stat()` calls (sustained CPU + I/O) and the walk can run
+  for hours; one such `du` once had to be killed by restarting a VM. For
+  free space use `df -h <path>`; for a
   specific store path's size use `nix path-info -Sh <path>`. If a heavy
   command gets backgrounded, verify its PID is actually dead — don't trust a
   `pkill` that can itself be timed out.
@@ -96,10 +96,8 @@
   the machine's full width: leave `-j`/`--jobs`, `--test-threads`,
   `RAYON_NUM_THREADS` and friends at their defaults. Never quietly cap
   parallelism to be polite — it makes the work take longer for no benefit,
-  and on a benchmark it silently invalidates the numbers. The dev VM is given
-  all 24 logical CPUs deliberately, and CPUWeight on the microvm@dev unit
-  already lets host UI processes outbid VM threads, so throttling by hand
-  buys nothing the system isn't handling.
+  and on a benchmark it silently invalidates the numbers. Keeping the
+  machine responsive is the system scheduler's job, not the command line's.
 
   # GPU access from the sandbox
 

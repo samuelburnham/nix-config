@@ -40,9 +40,9 @@ let
         codex_project_root=$git_root
       fi
 
-      # ~/.codex/config.toml is a read-only store symlink, so accepting the
-      # TUI's trust prompt fails when it tries to persist the answer. Trust
-      # has to be settled here, per launch, for every root a user works in.
+      # Every home-manager switch rewrites ~/.codex/config.toml from the Nix
+      # config, discarding any trust answer the TUI persisted there. Trust
+      # is settled here, per launch, for every root a user works in.
       case "$codex_project_root" in
         ${trustedPatterns})
           project_key=$(jq -Rn --arg path "$codex_project_root" '$path')
@@ -66,18 +66,31 @@ in
       Directories (and everything beneath them) that the codex wrapper marks
       as trusted projects at launch, so Codex loads their project-local
       config without prompting. Anything else gets the interactive trust
-      prompt, whose answer cannot be persisted because config.toml is
-      store-backed.
+      prompt, whose answer lasts only until the next home-manager switch
+      rewrites config.toml.
     '';
   };
+
+  # Codex persists in-session changes (`/model`, trust answers) by rewriting
+  # config.toml, which fails against a read-only store symlink. Activation
+  # installs a writable copy of the generated file instead; each switch
+  # replaces it wholesale, discarding runtime changes. The path matches the
+  # module's non-XDG default; preferXdgDirectories would move it under
+  # ~/.config/codex.
+  config.home.file.".codex/config.toml".enable = false;
+  config.home.activation.codexConfig = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
+    $DRY_RUN_CMD install -D -m 644 ${
+      config.home.file.".codex/config.toml".source
+    } ${lib.escapeShellArg "${config.home.homeDirectory}/.codex/config.toml"}
+  '';
 
   config.programs.codex = {
     enable = true;
     package = codexWrapped;
     settings = {
-      # config.toml is a store symlink, so `/model` in the TUI cannot save a
-      # default; it has to be declared here.
-      model = "gpt-6-astra";
+      # `/model` in the TUI saves to config.toml only until the next switch;
+      # the lasting default is declared here.
+      model = "gpt-6.2-astra";
       model_reasoning_effort = "xhigh";
       service_tier = "fast";
       model_context_window = 872000;

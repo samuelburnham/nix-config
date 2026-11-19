@@ -112,7 +112,10 @@ in
       };
       # Default model for every new session. `/model` still switches within a
       # session, and CLAUDE_CODE_MODEL / --model override this at launch.
-      model = "claude-opus-5-5";
+      model = "claude-fable-5-2";
+      # Default reasoning effort for new sessions; /effort changes it for the
+      # session and persists until the next home-manager switch resets it.
+      effortLevel = "xhigh";
       # Suppress Claude's own generic desktop notification; the Notification
       # hook below emits a replacement that names the originating
       # worktree/session. The hook fires independent of this channel setting.
@@ -300,7 +303,7 @@ in
 
       # Model selection and delegation
 
-      Use Fable 5.1 by default for planning. Delegate targeted review,
+      Use Fable 5.2 by default for planning. Delegate targeted review,
       implementation, and other parallelizable tasks to Opus 5.5 sub-agents.
       Give each sub-agent a focused scope and run independent tasks in parallel.
 
@@ -375,18 +378,23 @@ in
   home.sessionVariables.CLAUDE_CODE_RESUME_TOKEN_THRESHOLD = "600000";
 
   # Claude Code treats ~/.claude/settings.json as its own mutable runtime
-  # config and periodically rewrites it — replacing the read-only store
-  # symlink installed above with a plain file (observed reset to `{}`).
-  # Without force, the next activation sees a non-symlink in the way and
-  # tries to back it up; with backupFileExtension set that backup collides
-  # with a prior switch's leftover .bak and aborts the whole home-manager
-  # activation. force makes home-manager overwrite the stray file in place,
-  # re-asserting the managed settings on every switch with no backup step,
-  # so a runtime rewrite can never wedge a rebuild.
+  # config: in-session commands such as /effort persist by rewriting it, which
+  # fails with EACCES against a read-only store symlink. So instead of linking
+  # the module's generated file, activation installs a writable copy of it.
+  # Each switch replaces the file wholesale, discarding runtime changes.
   # Keyed to the module's own configDir (absolute, ~/.claude by default) so
-  # this merges into the module's home.file entry rather than colliding with
-  # it as a second entry pointing at the same target.
-  home.file."${config.programs.claude-code.configDir}/settings.json".force = true;
+  # this disables the module's home.file entry rather than adding a second
+  # entry for the same target.
+  home.file."${config.programs.claude-code.configDir}/settings.json".enable = false;
+  home.activation.claudeSettings = lib.hm.dag.entryAfter [ "linkGeneration" ] (
+    let
+      cfgDir = config.programs.claude-code.configDir;
+      managed = config.home.file."${cfgDir}/settings.json".source;
+    in
+    ''
+      $DRY_RUN_CMD install -D -m 644 ${managed} ${lib.escapeShellArg "${cfgDir}/settings.json"}
+    ''
+  );
 
   # Claude's default C-l (chat:clearInput) collides with C-h/j/k/l pane
   # navigation and wipes a half-typed prompt by accident; the stray

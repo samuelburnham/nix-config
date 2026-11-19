@@ -25,6 +25,7 @@
     # out to the claude above for commit messages.
     ../modules/worktrunk.nix
     ../modules/codex.nix
+    ../modules/antigravity.nix
   ];
 
   # direnv and git hooks auto-run repo-local files (.envrc and its devshell;
