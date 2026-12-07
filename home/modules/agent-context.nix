@@ -1,8 +1,8 @@
 # Prose shared by every coding agent's global context file — claude.nix's
-# `context` (~/.claude/CLAUDE.md) and codex.nix's (~/.codex/AGENTS.md).
-# Evaluates to a plain string that each module concatenates its own
-# tool-specific sections onto, so a rule that applies to any agent is stated
-# once rather than drifting between copies.
+# `context` (~/.claude/CLAUDE.md), codex.nix's (~/.codex/AGENTS.md), and
+# antigravity.nix's `context.GEMINI` (GEMINI.md). Evaluates to a plain string
+# that each module concatenates its own tool-specific sections onto, so a rule
+# that applies to any agent is stated once rather than drifting between copies.
 #
 # Tool-agnostic rules only. Anything naming a particular agent's config paths,
 # state directories, or attribution format belongs in that agent's module.
@@ -115,4 +115,12 @@
   `/tmp` or `$TMPDIR`; fall back to `/tmp` only when it's absent. The NVMe
   is instance storage and is wiped on stop, so keep `target/` and other
   build artifacts in their usual place on persistent disk.
+
+  # Sub-agents and queued work
+
+  Never let a sub-agent idle while a build or benchmark is queued or
+  running. Brief each one to use that time on work that needs no machine:
+  reviewing its own change, planning the next step, reading upstream, and
+  writing up findings in docs or design notes. Queue the job, then go
+  straight to that work.
 ''

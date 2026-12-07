@@ -72,11 +72,10 @@ in
   };
 
   # Codex persists in-session changes (`/model`, trust answers) by rewriting
-  # config.toml, which fails against a read-only store symlink. Activation
-  # installs a writable copy of the generated file instead; each switch
-  # replaces it wholesale, discarding runtime changes. The path matches the
-  # module's non-XDG default; preferXdgDirectories would move it under
-  # ~/.config/codex.
+  # config.toml, which fails against a read-only store symlink. Instead of
+  # linking (EACCES) or merging via mutableSettings (which preserves stale
+  # keys), activation installs a writable copy wholesale — keeping config.toml
+  # fully reproducible on every switch while remaining writable in-session.
   config.home.file.".codex/config.toml".enable = false;
   config.home.activation.codexConfig = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
     $DRY_RUN_CMD install -D -m 644 ${
@@ -91,12 +90,14 @@ in
       # `/model` in the TUI saves to config.toml only until the next switch;
       # the lasting default is declared here.
       model = "gpt-6.2-astra";
-      model_reasoning_effort = "xhigh";
-      service_tier = "fast";
+      model_reasoning_effort = "high";
       model_context_window = 872000;
       approvals_reviewer = "auto_review";
+      # Use gnome-keyring where available (host + dev VM), falling back to
+      # ~/.codex/auth.json on headless boxes without a Secret Service daemon.
+      cli_auth_credentials_store = "auto";
       features.apps = false;
-      features.fast_mode = true;
+      features.fast_mode = false;
       # C-l is pane navigation (tmux, nvim smart-splits); Codex's default
       # clear_terminal on the same key fires by accident. An empty list
       # unbinds the action; `/clear` remains for a deliberate wipe.

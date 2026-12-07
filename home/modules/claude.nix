@@ -115,7 +115,7 @@ in
       model = "claude-fable-5-2";
       # Default reasoning effort for new sessions; /effort changes it for the
       # session and persists until the next home-manager switch resets it.
-      effortLevel = "xhigh";
+      effortLevel = "high";
       # Suppress Claude's own generic desktop notification; the Notification
       # hook below emits a replacement that names the originating
       # worktree/session. The hook fires independent of this channel setting.
@@ -379,12 +379,10 @@ in
 
   # Claude Code treats ~/.claude/settings.json as its own mutable runtime
   # config: in-session commands such as /effort persist by rewriting it, which
-  # fails with EACCES against a read-only store symlink. So instead of linking
-  # the module's generated file, activation installs a writable copy of it.
-  # Each switch replaces the file wholesale, discarding runtime changes.
-  # Keyed to the module's own configDir (absolute, ~/.claude by default) so
-  # this disables the module's home.file entry rather than adding a second
-  # entry for the same target.
+  # fails with EACCES against a read-only store symlink. Instead of linking
+  # the module's generated file (or merging via mutableSettings, which retains
+  # stale keys), activation installs a writable copy wholesale — keeping
+  # settings fully reproducible on every switch while still writable in-session.
   home.file."${config.programs.claude-code.configDir}/settings.json".enable = false;
   home.activation.claudeSettings = lib.hm.dag.entryAfter [ "linkGeneration" ] (
     let
