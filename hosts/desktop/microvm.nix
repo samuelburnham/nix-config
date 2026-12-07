@@ -212,7 +212,7 @@ in
                 # clean slate).
                 image = "nix-store-overlay.img";
                 mountPoint = "/nix/.rw-store";
-                size = 512 * 1024;
+                size = 256 * 1024;
               }
               {
                 # Persistent VM home — all home state (cargo, claude, tmux,
@@ -222,7 +222,7 @@ in
                 # ceiling, not upfront usage.
                 image = "home.img";
                 mountPoint = "/home";
-                size = 128 * 1024;
+                size = 512 * 1024;
               }
               {
                 # Persistent Nix DB. Off the tmpfs root so the SQLite validity
@@ -272,11 +272,42 @@ in
           # as unregistered on the persistent DB.
           fileSystems."/nix/var".neededForBoot = true;
 
+          # Back /tmp on home.img instead of the tmpfs rootfs so large temp
+          # files (compiler intermediates, test artifacts, agent scratch) don't
+          # pin guest RAM. Kept under /home/.tmp (outside ~), wiped on every VM
+          # boot via boot.tmp.cleanOnBoot (which emits `D! /tmp 1777 root root`).
+          systemd.services.prepare-tmp-dir = {
+            description = "Ensure /home/.tmp exists for /tmp bind mount";
+            unitConfig.DefaultDependencies = false;
+            after = [ "home.mount" ];
+            requires = [ "home.mount" ];
+            before = [ "tmp.mount" ];
+            requiredBy = [ "tmp.mount" ];
+            serviceConfig = {
+              Type = "oneshot";
+              RemainAfterExit = true;
+              ExecStart = "${pkgs.coreutils}/bin/mkdir -p -m 1777 /home/.tmp";
+            };
+          };
+          fileSystems."/tmp" = {
+            device = "/home/.tmp";
+            fsType = "none";
+            options = [ "bind" ];
+            depends = [ "/home" ];
+          };
+          boot.tmp.cleanOnBoot = true;
+          # Periodically punch holes back into sparse host .img files (home.img,
+          # nix-store-overlay.img) when files are deleted inside the guest.
+          services.fstrim.enable = true;
+
           users.users.${username} = {
             isNormalUser = true;
             uid = guestUid;
             extraGroups = [ "wheel" ];
             shell = pkgs.bash;
+            # Keep systemd --user (and the headless gnome-keyring secret service)
+            # running at boot and across SSH disconnects.
+            linger = true;
             # SSH from the host into the VM uses these keys over VSOCK.
             openssh.authorizedKeys.keys = [
               "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBgsFjvY/ARgqDyf8kikQXPOaH7or10sTA2jsgR+vWNk sam@dev-vm"
@@ -287,6 +318,33 @@ in
 
           services.openssh.enable = true;
 
+          # Expose org.freedesktop.secrets for CLI tools that persist OAuth
+          # tokens in the OS keyring (notably agy). The VM logs in via SSH keys
+          # with no GDM/PAM password, so a user service starts gnome-keyring
+          # unlocked with an empty password against the persistent home.img
+          # keyring (~/.local/share/keyrings).
+          services.gnome.gnome-keyring.enable = true;
+          systemd.user.services.gnome-keyring = {
+            description = "GNOME Keyring daemon (headless unlocked secrets)";
+            after = [ "dbus.socket" ];
+            requires = [ "dbus.socket" ];
+            wantedBy = [ "default.target" ];
+            serviceConfig = {
+              Type = "simple";
+              ExecStart = pkgs.writeShellScript "gnome-keyring-unlock" ''
+                set -euo pipefail
+                dir="$HOME/.local/share/keyrings"
+                mkdir -p -m 700 "$dir"
+                if [ ! -e "$dir/default" ]; then
+                  printf 'login' > "$dir/default"
+                fi
+                exec /run/wrappers/bin/gnome-keyring-daemon --unlock --replace --foreground --components=secrets <<< ""
+              '';
+              Restart = "on-failure";
+              RestartSec = 2;
+            };
+          };
+
           # On a fresh /home volume nothing under it exists yet, and tmpfiles
           # creates implicit parents as root — so own /home/sam and the
           # home-manager profile chain explicitly (HM's profile lives under
@@ -296,6 +354,8 @@ in
           systemd.tmpfiles.rules = [
             "d /home/${username}                            0700 ${username} users -"
             "d /home/${username}/.local                     0755 ${username} users -"
+            "d /home/${username}/.local/share               0755 ${username} users -"
+            "d /home/${username}/.local/share/keyrings      0700 ${username} users -"
             "d /home/${username}/.local/state               0755 ${username} users -"
             "d /home/${username}/.local/state/nix           0755 ${username} users -"
             "d /home/${username}/.local/state/nix/profiles  0755 ${username} users -"
@@ -364,6 +424,7 @@ in
           environment.systemPackages = with pkgs; [
             git
             jq
+            libsecret
             # Ghostty's terminfo entry only (not the GUI terminal), so the
             # xterm-ghostty TERM forwarded over ssh from the host terminal is
             # understood here — otherwise less/git-pager/vim report "terminal
