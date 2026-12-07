@@ -41,7 +41,7 @@
   # SIGKILLing it. Cap the user manager's default stop timeout so stragglers are
   # killed promptly. Scoped to user services only — system services (e.g. the
   # dev microvm) keep their full graceful-shutdown window.
-  systemd.user.extraConfig = "DefaultTimeoutStopSec=10s";
+  systemd.user.settings.Manager.DefaultTimeoutStopSec = "10s";
 
   boot.enableContainers = true;
   virtualisation.containers.enable = true;
@@ -260,10 +260,10 @@
   # install. Whichever limit is reached first wins; both apply at rotation,
   # so `journalctl --vacuum-time=3months` is needed once to trim what is
   # already on disk.
-  services.journald.extraConfig = ''
-    SystemMaxUse=1G
-    MaxRetentionSec=3month
-  '';
+  services.journald.settings.Journal = {
+    SystemMaxUse = "1G";
+    MaxRetentionSec = "3month";
+  };
 
   networking.firewall.enable = true;
   # Open ports in the firewall.

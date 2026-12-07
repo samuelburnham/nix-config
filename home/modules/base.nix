@@ -14,19 +14,6 @@
   ...
 }:
 let
-  # release_3.7d fixes an infinite redraw loop after resizing in copy mode
-  # and stale popup ranges: https://github.com/tmux/tmux/issues/5510.
-  # Keep the maintenance branch pinned until these fixes ship in nixpkgs.
-  tmuxLatest = pkgs-unstable.tmux.overrideAttrs (_: {
-    version = "3.7d";
-    src = pkgs.fetchFromGitHub {
-      owner = "tmux";
-      repo = "tmux";
-      rev = "e9634d40749a5ae330aabf5aa46a81505b094a6b";
-      hash = "sha256-kPhda62XE7BgFJwvGCY8mhPJnSAtcn+R/919gN5aYQ0=";
-    };
-  });
-
   # Resurrect cannot restore tmux's read-only last-attached timestamps.
   # A writable session option tracks the saved order and subsequent visits.
   seshWithSessionOrder = pkgs.sesh.overrideAttrs (old: {
@@ -39,7 +26,7 @@ let
 
   tmuxSessionOrder = pkgs.writeShellScriptBin "tmux-session-order" ''
     set -eo pipefail
-    export PATH="${lib.makeBinPath [ tmuxLatest pkgs.coreutils pkgs.gawk ]}:$PATH"
+    export PATH="${lib.makeBinPath [ pkgs.tmux pkgs.coreutils pkgs.gawk ]}:$PATH"
     source ${pkgs.tmuxPlugins.resurrect}/share/tmux-plugins/resurrect/scripts/helpers.sh
 
     case "$1" in
@@ -102,9 +89,10 @@ let
           pkgs.gnutar
           pkgs.gzip
           pkgs.jq
+          pkgs.lsof
           pkgs.procps
           pkgs.python3
-          tmuxLatest
+          pkgs.tmux
           pkgs.util-linux
         ]
       }:$PATH"'
@@ -113,7 +101,7 @@ let
 
   assistantResume = pkgs.writeShellScriptBin "assistant-resume" ''
     set -euo pipefail
-    export PATH="${lib.makeBinPath [ tmuxLatest pkgs.coreutils pkgs.util-linux ]}:$PATH"
+    export PATH="${lib.makeBinPath [ pkgs.tmux pkgs.coreutils pkgs.util-linux ]}:$PATH"
     source ${tmux-assistant-resurrect-scripts}/scripts/lib-detect.sh
     boot=0
     if [ "''${1:-}" = --boot ]; then
@@ -144,11 +132,23 @@ let
 
   tmuxRestoreState = pkgs.writeShellScriptBin "tmux-restore-state" ''
     set -euo pipefail
-    export PATH="${lib.makeBinPath [ tmuxLatest ]}:$PATH"
+    export PATH="${lib.makeBinPath [ pkgs.tmux ]}:$PATH"
     ${tmuxSessionOrder}/bin/tmux-session-order restore
     tmux set-option -g @assistant-layout-restored on
     tmux set-option -gu @assistants_resumed
     tmux run-shell -b '${assistantResume}/bin/assistant-resume --boot'
+  '';
+
+  # Strip newlines and line-edge margin spaces from wrapped TUI selections,
+  # then write to tmux's paste buffer and outer clipboard via OSC 52.
+  tmuxCopyJoined = pkgs.writeShellScriptBin "tmux-copy-joined" ''
+    set -euo pipefail
+    text=$(${pkgs.gawk}/bin/awk '{ gsub(/\r/, ""); gsub(/^[ \t]+|[ \t]+$/, ""); printf "%s", $0 }')
+    [ -n "$text" ] || exit 0
+    printf '%s' "$text" | ${pkgs.tmux}/bin/tmux load-buffer -w -
+    if [ -n "''${WAYLAND_DISPLAY:-}" ] && command -v wl-copy >/dev/null 2>&1; then
+      printf '%s' "$text" | wl-copy >/dev/null 2>&1
+    fi
   '';
 
   restoreHooks = ''
@@ -175,6 +175,7 @@ in
     tmuxSessionOrder
     assistantResume
     tmuxRestoreState
+    tmuxCopyJoined
     fzf
     # Used by the sesh-picker ctrl-f "find" tab below
     fd
@@ -488,11 +489,6 @@ in
 
   programs.tmux = {
     enable = true;
-    # 3.7+ using unstable's package definition for `command-prompt -e`
-    # (the prefix+W worktree prompt below): -e makes an empty entry cancel
-    # instead of running the command with a blank argument. Shared by host
-    # and VM alike since this is base.nix.
-    package = tmuxLatest;
     shortcut = "Space";
     mouse = true;
     terminal = "tmux-256color";
@@ -566,9 +562,10 @@ in
     extraConfig = ''
       set -ga terminal-overrides ",*256col*:Tc"
       # Ghostty's terminfo is `xterm-ghostty`, which doesn't match the
-      # `*256col*` pattern above — without this, truecolor passes from
-      # Ghostty *to* tmux but not *through* tmux to inner TUIs.
-      set -as terminal-features ",xterm-ghostty:RGB"
+      # `*256col*` pattern above and doesn't advertise `Hls` — without this,
+      # truecolor and OSC 8 hyperlinks stop at tmux instead of passing through
+      # to Ghostty (Ctrl+Shift+click opens hyperlinks in the host browser).
+      set -as terminal-features ",xterm-ghostty:RGB:hyperlinks"
       # The server snapshots the environment of whatever process starts it.
       # When that is a script or agent shell running with NO_COLOR=1 (e.g. a
       # stray `tmux list-keys` auto-starting the server), every pane would
@@ -615,6 +612,7 @@ in
       bind -N "» copy mode" Escape copy-mode
       bind -T copy-mode-vi v send-keys -X begin-selection
       bind -T copy-mode-vi y send-keys -X copy-pipe-and-cancel 'wl-copy'
+      bind -T copy-mode-vi Y send-keys -X pipe-and-cancel '${tmuxCopyJoined}/bin/tmux-copy-joined'
       bind -T copy-mode-vi MouseDragEnd1Pane send-keys -X copy-pipe-and-cancel 'wl-copy'
       bind -T copy-mode-vi i send-keys -X cancel
       bind -T copy-mode-vi a send-keys -X cancel

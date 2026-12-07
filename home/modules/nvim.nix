@@ -1580,6 +1580,17 @@ in
     autocmds = [
       {
         enable = true;
+        desc = "Disable comment-leader stripping on J/gJ across filetypes";
+        event = [ "FileType" ];
+        pattern = [ "*" ];
+        callback = lib.generators.mkLuaInline ''
+          function()
+            vim.opt_local.formatoptions:remove("j")
+          end
+        '';
+      }
+      {
+        enable = true;
         desc = "Tabs into 2 spaces for Nix";
         event = [ "FileType" ];
         pattern = [ "nix" ];
@@ -1838,7 +1849,6 @@ in
         '')
       ];
     };
-
     lazy.plugins.obsidian-nvim = {
       # The shared editor package also runs on machines without the vault.
       enabled = lib.generators.mkLuaInline ''
@@ -1939,7 +1949,9 @@ in
             enable = true;
             setupOpts = {
               checkbox.checked.icon = "✓ ";
-              # Refresh moved decorations after each edit, including rapid undo/redo.
+              # Upstream's debounce is leading-edge only (drops trailing updates
+              # within the window), which stalls fast Insert/Normal switches and
+              # rapid undo/redo. Zero schedules every event via vim.schedule.
               debounce = 0;
               # Keep the preview visible while an operator waits for its motion.
               render_modes = navigationModes ++ [
@@ -1966,6 +1978,13 @@ in
     };
     # TODO: Modeline icons and general nerd font support (already installed in home.nix and supported by Ghostty)
     #utility.icon-picker.enable = true;
+
+    # Keep J and gJ from stripping leading comment markers (e.g. `%` in
+    # percent-encoded URLs) in unnamed buffers; the FileType autocmd covers
+    # typed buffers whose ftplugins re-add `j`.
+    luaConfigRC.no-join-comment-strip = ''
+      vim.opt.formatoptions:remove("j")
+    '';
 
     # Route :terminal-launched editor invocations (git commit, fzf, etc.)
     # back through flatten.nvim. Forcing EDITOR=nvim, scoped to this nvim

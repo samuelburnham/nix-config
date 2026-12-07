@@ -567,6 +567,7 @@ in
   xdg.mimeApps.defaultApplications."inode/directory" = [ "org.gnome.Nautilus.desktop" ];
 
   home.pointerCursor = {
+    enable = true;
     gtk.enable = true;
     x11.enable = true;
     package = pkgs.bibata-cursors;
@@ -777,7 +778,7 @@ in
       local function move_to_ws_relative(n)
         return function()
           local ws = hl.get_active_workspace()
-          local target = (ws ~= nil and ws.id >= 6) and (n + 5) or n
+          local target = (ws ~= nil and ws.id ~= nil and ws.id >= 6) and (n + 5) or n
           hl.dispatch(hl.dsp.window.move({ workspace = target }))
         end
       end
@@ -835,7 +836,7 @@ in
       -- and the surface-leak bug it guards against only shows over repeated
       -- idle cycles.
       hl.bind(mod .. " + ALT + Q", hl.dsp.exec_cmd(
-        "loginctl lock-session && sleep 0.5 && ${pkgs.hyprland}/bin/hyprctl dispatch dpms off"))
+        [[loginctl lock-session && sleep 0.5 && ${pkgs.hyprland}/bin/hyprctl dispatch 'hl.dsp.dpms({ action = "off" })']]))
       hl.bind(mod .. " + Escape", hl.dsp.exec_cmd(
         "pidof wlogout || uwsm app -- ${pkgs.wlogout}/bin/wlogout -L 1200 -R 1200 -T 350 -B 350"))
       hl.bind(mod .. " + X", hl.dsp.window.close())
@@ -1034,7 +1035,7 @@ in
       hl.on("window.title", function(w)
         if w ~= nil and not w.floating and w.class == "firefox"
             and w.title:find("Extension: (Bitwarden Password Manager)", 1, true) == 1 then
-          hl.dispatch(hl.dsp.window.float({ action = "set", window = w }))
+          hl.dispatch(hl.dsp.window.float({ action = "on", window = w }))
           hl.dispatch(hl.dsp.window.center({ window = w }))
         end
       end)
@@ -1743,7 +1744,7 @@ in
     enable = true;
     settings = {
       general = {
-        after_sleep_cmd = "hyprctl dispatch dpms on";
+        after_sleep_cmd = "hyprctl dispatch 'hl.dsp.dpms({ action = \"on\" })'";
         before_sleep_cmd = "loginctl lock-session";
         lock_cmd = "pidof hyprlock || hyprlock";
         # Hold the logind sleep inhibitor until hyprlock has actually locked
@@ -1765,8 +1766,8 @@ in
           # destroy/create cycle, leaving N stacked copies on a monitor
           # after a few DPMS idle/wake rounds. Stopping Waybar before
           # the output is destroyed avoids the bug condition.
-          on-timeout = "systemctl --user stop waybar.service && hyprctl dispatch dpms off";
-          on-resume = "hyprctl dispatch dpms on && systemctl --user start waybar.service";
+          on-timeout = "systemctl --user stop waybar.service && hyprctl dispatch 'hl.dsp.dpms({ action = \"off\" })'";
+          on-resume = "hyprctl dispatch 'hl.dsp.dpms({ action = \"on\" })' && systemctl --user start waybar.service";
         }
         {
           timeout = 600;

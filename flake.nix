@@ -14,15 +14,15 @@
   };
 
   inputs = {
-    # NixOS official package source, using the nixos-26.05 branch
-    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
+    # NixOS official package source, using the nixos-26.11 branch
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
     nixpkgs-unstable.url = "github:NixOS/nixpkgs/nixos-unstable";
     # Tracks master for fast-moving leaf packages (e.g. claude-code) that
     # should update independently of the unstable channel
     nixpkgs-master.url = "github:NixOS/nixpkgs/master";
     flake-parts.url = "github:hercules-ci/flake-parts";
     home-manager = {
-      url = "github:nix-community/home-manager/release-26.05";
+      url = "github:nix-community/home-manager/release-26.11";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     sops-nix = {
@@ -30,15 +30,7 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
     microvm = {
-      # Pinned to PR #493, which replaces the `socat -T2` notify relay with a
-      # proxy that doesn't stall: cloud-hypervisor never propagates systemd's
-      # half-close on the vsock notify socket, so socat waited out its 2s
-      # timeout on every sd_notify — serializing the dev VM's boot to ~30-50s
-      # (issue #474). Pinned to an exact rev because the PR branch is a moving
-      # ref that gets force-pushed; an earlier head built against nixpkgs 26.05
-      # failed the guest's initrd switch-root. Revert to
-      # "github:microvm-nix/microvm.nix" once merged.
-      url = "git+https://github.com/microvm-nix/microvm.nix?ref=refs/pull/493/head&rev=396f5f28dae959f0a66fed7b2fc2d09b74cc69e6";
+      url = "github:microvm-nix/microvm.nix";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     # Neovim flake — drives the standalone nvim package + the in-VM editor.
@@ -144,6 +136,7 @@
           apps.sam = {
             type = "app";
             program = "${self.homeConfigurations.sam.activationPackage}/activate";
+            meta.description = "Activate standalone Home Manager configuration for sam";
           };
         };
 

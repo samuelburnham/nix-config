@@ -73,16 +73,16 @@
         ]
       },
       "locked": {
-        "lastModified": 1796054176,
-        "narHash": "sha256-x/SIRUpSU0EhjeubHPUexVVUCHiPXn2sgLF+W106x8M=",
+        "lastModified": 1796055395,
+        "narHash": "sha256-0BTRQYtFGxvyKefZUUyE3W5T9jJxmwbbAnSitD8KnaE=",
         "owner": "nix-community",
         "repo": "home-manager",
-        "rev": "8427ce843886296bcba163ed3c6ed4368a676362",
+        "rev": "3fa222aec72a1a6f1c86493c7a6438f8eb3aff41",
         "type": "github"
       },
       "original": {
         "owner": "nix-community",
-        "ref": "release-26.05",
+        "ref": "release-26.11",
         "repo": "home-manager",
         "type": "github"
       }
@@ -95,19 +95,17 @@
         "spectrum": "spectrum"
       },
       "locked": {
-        "lastModified": 1782617784,
-        "narHash": "sha256-E7D4JZ/mWUNvVLXWyA2Wi6lUBak3XDj3HRMXOqub2QQ=",
-        "ref": "refs/pull/493/head",
-        "rev": "396f5f28dae959f0a66fed7b2fc2d09b74cc69e6",
-        "revCount": 1143,
-        "type": "git",
-        "url": "https://github.com/microvm-nix/microvm.nix"
+        "lastModified": 1795298370,
+        "narHash": "sha256-mruPu1cqOVBxPiRwrh6r1tnX1OAzMggy+rDk6YuqhK8=",
+        "owner": "microvm-nix",
+        "repo": "microvm.nix",
+        "rev": "430a46d03ef15f1b8b715fafa85f21847960b783",
+        "type": "github"
       },
       "original": {
-        "ref": "refs/pull/493/head",
-        "rev": "396f5f28dae959f0a66fed7b2fc2d09b74cc69e6",
-        "type": "git",
-        "url": "https://github.com/microvm-nix/microvm.nix"
+        "owner": "microvm-nix",
+        "repo": "microvm.nix",
+        "type": "github"
       }
     },
     "mnw": {
@@ -127,16 +125,16 @@
     },
     "nixpkgs": {
       "locked": {
-        "lastModified": 1795963614,
-        "narHash": "sha256-n1a5xx+EsopmJXtW7iCKm/ZdWxndx4FJT8ZFpGbvkXo=",
+        "lastModified": 1796009367,
+        "narHash": "sha256-gxzydX7Fzv05DYABur5VB/qZtNrj6lEris2qdD2IuaE=",
         "owner": "NixOS",
         "repo": "nixpkgs",
-        "rev": "9aa1957a97793db1ac0df0b9f6a9d1da286a24f9",
+        "rev": "8ffbc60b79e394393670d18a3c9a6b3d72aac6eb",
         "type": "github"
       },
       "original": {
         "owner": "NixOS",
-        "ref": "nixos-26.05",
+        "ref": "nixos-26.11",
         "repo": "nixpkgs",
         "type": "github"
       }
@@ -158,11 +156,11 @@
     },
     "nixpkgs-master": {
       "locked": {
-        "lastModified": 1796136686,
-        "narHash": "sha256-fYF9d5BqJuz8hW2966Zit8TV566RCpPkbnh2dTNqQqE=",
+        "lastModified": 1796666028,
+        "narHash": "sha256-4nCdEBmtQxyk4T7VUsfRudbTxzugtXAQxo+RgqKWUkg=",
         "owner": "NixOS",
         "repo": "nixpkgs",
-        "rev": "d210f46c5e105915a5daa90bd8e56067cecc7d48",
+        "rev": "90d4496e0c9cf3d3a84ded096a6c964b6eae0f16",
         "type": "github"
       },
       "original": {
@@ -248,11 +246,11 @@
     "spectrum": {
       "flake": false,
       "locked": {
-        "lastModified": 1778940603,
-        "narHash": "sha256-voSM8dZNlaOWN3kbYFky+FNY6fFQOEw0xF+ZMpZKkCQ=",
+        "lastModified": 1786032750,
+        "narHash": "sha256-+Ba/kIn5BjvV7PN8bWOo7RoqgTY/Yv2M7qeMf3wS2Ag=",
         "ref": "refs/heads/main",
-        "rev": "367dd227f539267eae2b62770b4c17b88ac8c1f1",
-        "revCount": 1265,
+        "rev": "77d2389874bb092b8dbf05ecc5b1030372e80e98",
+        "revCount": 1417,
         "type": "git",
         "url": "https://spectrum-os.org/git/spectrum"
       },
