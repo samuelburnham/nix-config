@@ -1,4 +1,4 @@
-name: update-nixpkgs-master
+name: update-weekly
 
 on:
   workflow_dispatch:
@@ -9,7 +9,8 @@ on:
 
 jobs:
   nixos:
-    name: "nixpkgs-master"
+    name: "nixpkgs-master + nixpkgs-unstable"
+    timeout-minutes: 60
     permissions:
       contents: read
       id-token: write
@@ -31,10 +32,10 @@ jobs:
         uses: DeterminateSystems/update-flake-lock@da03c0f078bc4b2c37ee4f7e072d34bf8f188bb3 # v29
         with:
           token: ${{ steps.app-token.outputs.token }}
-          inputs: nixpkgs-master
-          branch: update-nixpkgs-master
-          pr-title: "chore(flake): Update nixpkgs-master"
-          commit-msg: "chore(flake): Update nixpkgs-master"
+          inputs: nixpkgs-master nixpkgs-unstable
+          branch: update-weekly
+          pr-title: "chore(flake): Update nixpkgs-master and nixpkgs-unstable"
+          commit-msg: "chore(flake): Update nixpkgs-master and nixpkgs-unstable"
           pr-labels: |
             dependencies
             automated

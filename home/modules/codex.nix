@@ -9,12 +9,14 @@
   config,
   lib,
   pkgs,
-  pkgs-master,
   pkgs-unstable,
   ...
 }:
 let
-  codexPackage = pkgs-master.codex;
+  # Track nixos-unstable rather than master so Hydra guarantees a cached
+  # binary on cache.nixos.org; compiling codex's Rust workspace from source
+  # can exhaust CI runner memory.
+  codexPackage = pkgs-unstable.codex;
 
   # `case` patterns matching each trusted root and everything beneath it.
   trustedPatterns = lib.concatMapStringsSep "|" (r: "${r}|${r}/*") config.programs.codex.trustedRoots;

@@ -9,6 +9,7 @@ on:
 jobs:
   nixos:
     name: "flake.lock"
+    timeout-minutes: 60
     permissions:
       contents: read
       id-token: write
