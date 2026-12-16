@@ -28,9 +28,10 @@ in
     # Unfree, and only pkgs-master allows unfree packages wholesale.
     package = pkgs-master.antigravity-cli;
     settings = {
-      # Default model + high reasoning effort; `/model` and `/effort` change it
-      # for the session and persist until the next home-manager switch resets it.
-      model = "gemini-4-neon-high";
+      # Default model + high reasoning effort. settings.json matches by display
+      # label (second column of `agy models`), unlike `--model` which takes the
+      # slug. `/model` and `/effort` override for the session until next switch.
+      model = "Gemini 4 Neon (High)";
       # Match claude.nix (defaultMode = "auto", sandbox.enabled = true) and
       # codex.nix (approvals_reviewer = "auto_review") across every host/VM.
       agentMode = "auto";

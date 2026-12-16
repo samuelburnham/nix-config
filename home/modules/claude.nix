@@ -115,7 +115,13 @@ in
       model = "claude-fable-5-2";
       # Default reasoning effort for new sessions; /effort changes it for the
       # session and persists until the next home-manager switch resets it.
+      # Claude Code ignores top-level effortLevel in user settings for Fable 5.2
+      # and 5.5+ models, so pin their canonical entries under modelSettings.
       effortLevel = "high";
+      modelSettings = {
+        "claude-fable-5-2".effortLevel = "high";
+        "claude-opus-5-5".effortLevel = "high";
+      };
       # Suppress Claude's own generic desktop notification; the Notification
       # hook below emits a replacement that names the originating
       # worktree/session. The hook fires independent of this channel setting.

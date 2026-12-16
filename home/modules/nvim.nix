@@ -169,6 +169,11 @@ in
         quickfile.enabled = true;
         indent.enabled = true;
         words.enabled = true;
+        # nvf's notes.obsidian module sets `image.resolve`, which implicitly
+        # enables snacks.image. Its terminal probe (`\x1b[>q`) leaks Ghostty's
+        # XTVERSION reply into Markdown buffers under tmux `extended-keys always`
+        # (folke/snacks.nvim#2332's check only matches `tmux show -g` `" on$"`).
+        image.enabled = false;
         # keys = [
         #   {
         #     key = "<leader><space>";
