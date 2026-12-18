@@ -91,7 +91,7 @@ in
     settings = {
       # `/model` in the TUI saves to config.toml only until the next switch;
       # the lasting default is declared here.
-      model = "gpt-6.2-astra";
+      model = "gpt-6.3-astra";
       model_reasoning_effort = "high";
       model_context_window = 872000;
       approvals_reviewer = "auto_review";
