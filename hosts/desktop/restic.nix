@@ -120,6 +120,9 @@ in
     paths = [ home ];
     exclude = [
       "${home}/.cache"
+      # gvfsd-fuse mounts ~/.gvfs without allow_other, so FUSE rejects lstat
+      # from the restic UID even with CAP_DAC_READ_SEARCH (causing exit code 3).
+      "${home}/.gvfs"
       # Includes local saves; saves without a Steam Cloud copy are not backed up.
       "${home}/.local/share/Steam"
       "${home}/.local/share/containers"

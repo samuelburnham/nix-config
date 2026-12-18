@@ -288,6 +288,166 @@ let
     fi
   '';
 
+  # Restic backup status pill. Reads systemd jobs, journald, and the drive's
+  # /dev/disk/by-uuid symlink — never touches /mnt/onetouch so it cannot
+  # trigger the autofs mount or keep the USB drive spun up.
+  resticBackupPill = pkgs.writeShellScript "waybar-restic-backup" ''
+    set -u
+    icon_ok=$'\U000F0AA9'   # nf-md-database_check
+    icon_fail=$'\U000F0D00' # nf-md-database_remove
+    icon_warn=$'\U000F163A' # nf-md-database_alert
+    icon_sync=$'\U000F0CFF' # nf-md-database_sync
+
+    fmt_age() {
+      local diff=$1
+      if [ "$diff" -lt 60 ]; then
+        printf 'now'
+      elif [ "$diff" -lt 3600 ]; then
+        printf '%dm' "$(( diff / 60 ))"
+      elif [ "$diff" -lt 86400 ]; then
+        printf '%dh' "$(( diff / 3600 ))"
+      else
+        printf '%dd' "$(( diff / 86400 ))"
+      fi
+    }
+
+    now=$(${pkgs.coreutils}/bin/date +%s)
+
+    # Check active/queued jobs before reading history so an in-progress fsck,
+    # gitignore scan, or backup surfaces immediately.
+    jobs=$(${pkgs.systemd}/bin/systemctl list-jobs --no-legend 2>/dev/null || true)
+    running_phase=""
+    if printf '%s\n' "$jobs" | ${pkgs.gnugrep}/bin/grep -q 'systemd-fsck@dev-disk-by\\x2duuid-5EAC\\x2dB331\.service'; then
+      running_phase="fsck"
+    elif printf '%s\n' "$jobs" | ${pkgs.gnugrep}/bin/grep -q 'restic-gitignore-onetouch\.service.*running'; then
+      running_phase="scanning"
+    elif printf '%s\n' "$jobs" | ${pkgs.gnugrep}/bin/grep -q 'restic-backups-onetouch\.service'; then
+      running_phase="backing up"
+    fi
+
+    # Reverse-chronological scan of recent journal entries: first outcome line
+    # gives the latest attempt; first Finished line + preceding restic lines
+    # give the last verified snapshot.
+    eval "$(
+      ${pkgs.systemd}/bin/journalctl -u restic-backups-onetouch.service \
+        -o short-unix --no-pager -r -n 500 2>/dev/null | ${pkgs.gawk}/bin/awk '
+        function ts(s) { sub(/\..*$/, "", s); return s }
+        {
+          if (!have_attempt) {
+            if (/Finished restic-backups-onetouch\.service\./) {
+              have_attempt = 1; attempt_state = "ok"; attempt_ts = ts($1)
+            } else if (match($0, /[Ff]ailed with result \x27([^\x27]+)\x27/, m)) {
+              have_attempt = 1; attempt_state = "fail"; fail_reason = m[1]; attempt_ts = ts($1)
+            }
+          }
+          if (!have_ok && /Finished restic-backups-onetouch\.service\./) {
+            have_ok = 1; ok_ts = ts($1); collecting = 1; next
+          }
+          if (collecting) {
+            if (/Starting restic-backups-onetouch\.service/ || /Finished restic-backups-onetouch\.service/) {
+              collecting = 0
+            } else if (!check_ok && /no errors were found/) {
+              check_ok = 1
+            } else if (!stored && match($0, /\(([0-9.]+) ([A-Za-z]+) stored\)/, m)) {
+              stored = sprintf("+%.1f %s", m[1] + 0, m[2])
+            } else if (!total_sz && match($0, /processed [0-9]+ files, ([0-9.]+) ([A-Za-z]+)/, m)) {
+              total_sz = sprintf("%.1f %s", m[1] + 0, m[2])
+            }
+          }
+        }
+        END {
+          printf "attempt_state=%s\n", attempt_state
+          printf "attempt_ts=%s\n", attempt_ts
+          gsub(/\x27/, "", fail_reason); printf "fail_reason=\x27%s\x27\n", fail_reason
+          printf "ok_ts=%s\n", ok_ts
+          printf "check_ok=%d\n", check_ok
+          gsub(/\x27/, "", stored); printf "stored=\x27%s\x27\n", stored
+          gsub(/\x27/, "", total_sz); printf "total_sz=\x27%s\x27\n", total_sz
+        }
+      '
+    )"
+
+    drive_state="disconnected"
+    [ -e /dev/disk/by-uuid/5EAC-B331 ] && drive_state="connected"
+
+    next_raw=$(${pkgs.systemd}/bin/systemctl show -p NextElapseUSecRealtime --value \
+      restic-backups-onetouch.timer 2>/dev/null || true)
+    next_short=""
+    if [ -n "$next_raw" ]; then
+      next_short=$(${pkgs.coreutils}/bin/date -d "$next_raw" '+%a %H:%M' 2>/dev/null || printf '%s' "$next_raw")
+    fi
+
+    age_str="--"
+    age_sec=""
+    ok_human="none"
+    if [ -n "''${ok_ts:-}" ]; then
+      age_sec=$(( now - ok_ts ))
+      [ "$age_sec" -lt 0 ] && age_sec=0
+      age_str=$(fmt_age "$age_sec")
+      if [ "$age_str" = "now" ]; then
+        age_note="just now"
+      else
+        age_note="$age_str ago"
+      fi
+      ok_human="$(${pkgs.coreutils}/bin/date -d "@$ok_ts" '+%b %d %H:%M') ($age_note)"
+    fi
+
+    attempt_human=""
+    if [ -n "''${attempt_ts:-}" ]; then
+      attempt_human=$(${pkgs.coreutils}/bin/date -d "@$attempt_ts" '+%b %d %H:%M')
+    fi
+
+    footer="Drive: $drive_state"
+    [ -n "$next_short" ] && footer="$footer · Next: $next_short"
+
+    if [ -n "$running_phase" ]; then
+      icon=$icon_sync
+      cls="running"
+      tooltip="Backup running ($running_phase)"$'\n'"Last OK: $ok_human"
+    elif [ "''${attempt_state:-}" = "fail" ]; then
+      icon=$icon_fail
+      cls="critical"
+      case "''${fail_reason:-}" in
+        dependency)
+          if [ "$drive_state" = "disconnected" ]; then
+            reason_label="drive disconnected"
+          else
+            reason_label="mount/prep failed"
+          fi
+          ;;
+        exit-code) reason_label="restic error" ;;
+        *) reason_label="''${fail_reason:-error}" ;;
+      esac
+      tooltip="Backup FAILED ($reason_label) · $attempt_human"$'\n'"Last OK: $ok_human"$'\n'"$footer"
+    elif [ "''${attempt_state:-}" = "ok" ]; then
+      if [ -n "$age_sec" ] && [ "$age_sec" -ge 129600 ]; then
+        icon=$icon_warn
+        cls="warning"
+        tooltip="Backup stale · $ok_human"$'\n'"$footer"
+      else
+        icon=$icon_ok
+        cls="ok"
+        summary=""
+        [ -n "''${total_sz:-}" ] && summary="$total_sz"
+        [ -n "''${stored:-}" ] && summary="''${summary:+$summary · }$stored"
+        [ "''${check_ok:-0}" = "1" ] && summary="''${summary:+$summary · }check OK"
+        tooltip="Backup OK · $ok_human"
+        [ -n "$summary" ] && tooltip="$tooltip"$'\n'"$summary"
+        [ -n "$next_short" ] && tooltip="$tooltip"$'\n'"Next: $next_short"
+      fi
+    else
+      icon=$icon_warn
+      cls="warning"
+      tooltip="Backup: no runs in journal"$'\n'"$footer"
+    fi
+
+    ${pkgs.jq}/bin/jq -cn \
+      --arg text "$icon" \
+      --arg class "$cls" \
+      --arg tooltip "$tooltip" \
+      '{text: $text, class: $class, tooltip: $tooltip}'
+  '';
+
   # Per-monitor wallpapers, single source of truth shared by hyprpaper (live
   # desktop) and the hyprlock background pre-blur below. Kept under ~/Pictures
   # (not the store) so they can be swapped in place without a rebuild.
@@ -1198,6 +1358,7 @@ in
       #temperature,
       #temperature.gpu,
       #disk,
+      #custom-backup,
       #power-profiles-daemon,
       #custom-vm-memory,
       #custom-vm-disk-nix,
@@ -1253,6 +1414,23 @@ in
       }
       #disk {
         color: @teal;
+      }
+      /* Restic backup status (custom/backup, sitting next to #disk in the host
+         metrics pill). Green check when fresh, sky sync while running, peach
+         alert when stale (>36h), filled red with X on failure. */
+      #custom-backup,
+      #custom-backup.ok {
+        color: @green;
+      }
+      #custom-backup.running {
+        color: @sky;
+      }
+      #custom-backup.warning {
+        color: @peach;
+      }
+      #custom-backup.critical {
+        background-color: @red;
+        color: @base;
       }
       #power-profiles-daemon {
         color: @mauve;
@@ -1423,6 +1601,7 @@ in
         "temperature"
         "temperature#gpu"
         "disk"
+        "custom/backup"
         "power-profiles-daemon"
         "custom/vm-memory"
         "custom/vm-disk-nix"
@@ -1661,6 +1840,17 @@ in
         exec = "${suspendInhibitPill}";
         on-click = "${toggleSuspendInhibit}";
         signal = 9;
+      };
+      # Restic backup status (OneTouch daily backup). Polls journald/systemd
+      # every minute without touching /mnt/onetouch; click forces an immediate
+      # refresh via SIGRTMIN+10.
+      "custom/backup" = {
+        return-type = "json";
+        format = "{}";
+        exec = "${resticBackupPill}";
+        on-click = "${pkgs.procps}/bin/pkill -RTMIN+10 waybar 2>/dev/null || true";
+        signal = 10;
+        interval = 60;
       };
     };
     settings.secondaryBar = {
