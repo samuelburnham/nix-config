@@ -79,10 +79,7 @@
       perSystem =
         { system, pkgs, ... }:
         let
-          pkgs-unstable = import nixpkgs-unstable {
-            inherit system;
-            config.allowUnfreePredicate = pkg: nixpkgs.lib.getName pkg == "obsidian-headless";
-          };
+          pkgs-unstable = import nixpkgs-unstable { inherit system; };
           # Standalone nvim — same nvf config used inside the dev microvm
           # and anywhere `nix run github:samuelburnham/nix-config#nvim`
           # is invoked.
@@ -103,6 +100,11 @@
             }).neovim;
         in
         {
+          _module.args.pkgs = import nixpkgs {
+            inherit system;
+            config.allowUnfreePredicate = pkg: nixpkgs.lib.getName pkg == "obsidian-headless";
+          };
+
           # `nix fmt` entry point. nixfmt-tree = treefmt pre-configured with
           # nixfmt (RFC 166), respects .gitignore, caches per-file, parallel.
           formatter = pkgs.nixfmt-tree;
@@ -153,10 +155,7 @@
           # settings from it, on NixOS hosts and the standalone Ubuntu
           # config alike.
           username = "sam";
-          pkgs-unstable = import nixpkgs-unstable {
-            inherit system;
-            config.allowUnfreePredicate = pkg: nixpkgs.lib.getName pkg == "obsidian-headless";
-          };
+          pkgs-unstable = import nixpkgs-unstable { inherit system; };
           pkgs-master = import nixpkgs-master {
             inherit system;
             config.allowUnfree = true;

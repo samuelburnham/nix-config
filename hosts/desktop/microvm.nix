@@ -93,10 +93,7 @@ in
   microvm.vms.${vmName} =
     let
       system = "x86_64-linux";
-      vmPkgs-unstable = import inputs.nixpkgs-unstable {
-        inherit system;
-        config.allowUnfreePredicate = pkg: lib.getName pkg == "obsidian-headless";
-      };
+      vmPkgs-unstable = import inputs.nixpkgs-unstable { inherit system; };
       vmPkgs-master = import inputs.nixpkgs-master {
         inherit system;
         config.allowUnfree = true;

@@ -192,7 +192,7 @@ in
       ripgrep
       kitty
       tex-fmt
-      pkgs-unstable.obsidian-headless
+      obsidian-headless
     ];
 
     # One completion keymap for insert mode and the command line.
